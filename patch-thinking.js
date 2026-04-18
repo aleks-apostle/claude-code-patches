@@ -13,7 +13,7 @@ const showHelp = args.includes('--help') || args.includes('-h');
 
 // Display help
 if (showHelp) {
-  console.log('Claude Code Thinking Visibility Patcher v2.0.62');
+  console.log('Claude Code Thinking Visibility Patcher v2.1.112');
   console.log('==============================================\n');
   console.log('Usage: node patch-thinking.js [options]\n');
   console.log('Options:');
@@ -27,7 +27,7 @@ if (showHelp) {
   process.exit(0);
 }
 
-console.log('Claude Code Thinking Visibility Patcher v2.0.62');
+console.log('Claude Code Thinking Visibility Patcher v2.1.112');
 console.log('==============================================\n');
 
 // Helper function to safely execute shell commands
@@ -176,38 +176,70 @@ if (!fs.existsSync(targetPath)) {
 
 let content = fs.readFileSync(targetPath, 'utf8');
 
-// Patch 1: ZT2 Banner Removal (v2.0.62)
-// Note: Changed from RR2 (v2.0.61) to ZT2 (v2.0.62), rTA/GP namespaces, P container
-const bannerSearchPattern = 'function ZT2({streamMode:A}){let[Q,B]=rTA.useState(null),[G,Z]=rTA.useState(null);if(rTA.useEffect(()=>{if(A==="thinking"&&Q===null)B(Date.now());else if(A!=="thinking"&&Q!==null)Z(Date.now()-Q),B(null)},[A,Q]),A==="thinking")return GP.createElement(P,{marginTop:1},GP.createElement($,{dimColor:!0},"∴ Thinking…"));if(G!==null)return GP.createElement(P,{marginTop:1},GP.createElement($,{dimColor:!0},"∴ Thought for ",Math.max(1,Math.round(G/1000)),"s (",GP.createElement($,{dimColor:!0,bold:!0},"ctrl+o")," ","to show thinking)"));return null}';
-const bannerReplacement = 'function ZT2({streamMode:A}){return null}';
+// Thinking Visibility Patch (v2.1.89)
+// Forces thinking content to always be visible in the CLI output.
+//
+// Two-layer gating (since v2.1.31+ memo cache structure):
+// The case"thinking" handler has TWO independent layers that both suppress
+// thinking output. The replacement must fix BOTH or thinking stays invisible:
+//
+//   Layer 1 — Early return guard: if(!X&&!O)return null
+//     Returns null when not in transcript mode (X=false) AND not verbose (O=false).
+//     Fix: Change to if(0)return null — makes it dead code.
+//
+//   Layer 2 — Component prop: isTranscriptMode:X
+//     Controls whether the thinking component shows content or is collapsed.
+//     Fix: Change to isTranscriptMode:!0
+//
+//   Layer 3 — hideInTranscript: k = X && !(!f||D===f)
+//     In transcript mode (X=true), hides all thinking blocks except the last.
+//     The Wx8 component does `if(hideInTranscript) return null`.
+//     Fix: Change to k=!1 (always false) — never hide thinking.
+//
+// Note: Banner function (ZT2/vo4 etc.) was deprecated in v2.0.71.
+//
+// Version history:
+// v2.1.80: rE8, guard if(!X&&!w), S3.createElement, q[31-36], banner vo4
+// v2.1.81: same as v2.1.80
+// v2.1.83: uL8, guard if(!P&&!w), C5.createElement, q[31-36], no banner
+// v2.1.84: OC8, guard if(!P&&!w), F5.createElement, q[31-36]
+// v2.1.85: Xb8, guard if(!M&&!A), U3.createElement, K[31-36], memo cache var K (not q)
+// v2.1.86: MI8, guard if(!M&&!O), n3.createElement, K[31-36], verbose A→O, hideInTranscript v→T, addMargin z→Y
+// v2.1.89: Wx8, guard if(!X&&!O), w9.createElement, K[34-39], guard M→X, hideInTranscript T→k, addMargin Y→z, hideInTranscript Z→f W→D
+// v2.1.90: AI8, guard if(!X&&!O), H9.createElement, K[34-39], NS w9→H9, component Wx8→AI8
+// v2.1.91: QI8, guard if(!X&&!O), j9.createElement, K[34-39], NS H9→j9, component AI8→QI8
+// v2.1.92: Su8, guard if(!X&&!A), P9.createElement, K[34-39], verbose O→A, NS j9→P9, component QI8→Su8
+// v2.1.96: $p8, guard if(!X&&!A), Z9.createElement, K[34-39], NS P9→Z9, component Su8→$p8
+// v2.1.100: YU8, guard if(!M&&!O), J9.createElement, K[34-39], guard X→M, hideInTranscript V→v, f→Z, W→D in hideInTranscript
+// v2.1.101: kg8, guard if(!M&&!O), J9.createElement, K[34-39], component YU8→kg8, all else unchanged
+// v2.1.109: oF8, guard if(!M&&!O), M9.createElement, K[34-39], hideInTranscript v→k, temp k→V, NS J9→M9, component kg8→oF8
+// v2.1.110: Wg8, guard if(!M&&!O), f9.createElement, K[34-39], hideInTranscript k→V, temp V→k, NS M9→f9, component oF8→Wg8
+// v2.1.111: dg8, guard if(!M&&!O), N9.createElement, K[34-39], NS f9→N9, component Wg8→dg8, all else unchanged
+// v2.1.112: cg8, guard if(!M&&!O), N9.createElement, K[34-39], component dg8→cg8, all else unchanged
 
-// Patch 2: Thinking Visibility (v2.0.62)
-// Note: Changed from T69 (v2.0.61) to X59 (v2.0.62), A3 to J3
-const thinkingSearchPattern = 'case"thinking":if(!F&&!G)return null;return J3.createElement(X59,{addMargin:Q,param:A,isTranscriptMode:F,verbose:G});';
-const thinkingReplacement = 'case"thinking":return J3.createElement(X59,{addMargin:Q,param:A,isTranscriptMode:!0,verbose:G});';
+const thinkingSearchPattern = 'case"thinking":{if(!M&&!O)return null;let V=M&&!(!Z||D===Z),k;if(K[34]!==z||K[35]!==M||K[36]!==_||K[37]!==V||K[38]!==O)k=N9.createElement(cg8,{addMargin:z,param:_,isTranscriptMode:M,verbose:O,hideInTranscript:V}),K[34]=z,K[35]=M,K[36]=_,K[37]=V,K[38]=O,K[39]=k;else k=K[39];return k}';
 
-let patch1Applied = false;
-let patch2Applied = false;
+const thinkingReplacement = 'case"thinking":{if(0)return null;let V=!1,k;if(K[34]!==z||K[35]!==M||K[36]!==_||K[37]!==V||K[38]!==O)k=N9.createElement(cg8,{addMargin:z,param:_,isTranscriptMode:!0,verbose:O,hideInTranscript:V}),K[34]=z,K[35]=M,K[36]=_,K[37]=V,K[38]=O,K[39]=k;else k=K[39];return k}';
 
-// Check if patches can be applied
-console.log('Checking patches...\n');
+// Broken-patch pattern: previous patch had guard fixed but hideInTranscript still active.
+// Re-running the patch will fix it.
+const thinkingBrokenPattern = 'case"thinking":{if(0)return null;let V=M&&!(!Z||D===Z),k;if(K[34]!==z||K[35]!==M||K[36]!==_||K[37]!==V||K[38]!==O)k=N9.createElement(cg8,{addMargin:z,param:_,isTranscriptMode:!0,verbose:O,hideInTranscript:V}),K[34]=z,K[35]=M,K[36]=_,K[37]=V,K[38]=O,K[39]=k;else k=K[39];return k}';
 
-console.log('Patch 1: ZT2 banner removal');
-if (content.includes(bannerSearchPattern)) {
-  patch1Applied = true;
-  console.log('  ✅ Pattern found - ready to apply');
-} else if (content.includes(bannerReplacement)) {
-  console.log('  ⚠️  Already applied');
-} else {
-  console.log('  ❌ Pattern not found - may need update for newer version');
-}
+let patchApplied = false;
+let patchBrokenFixed = false;
 
-console.log('\nPatch 2: Thinking visibility');
+// Check if patch can be applied
+console.log('Checking patch...\n');
+
+console.log('Patch: Thinking visibility (two-layer fix)');
 if (content.includes(thinkingSearchPattern)) {
-  patch2Applied = true;
+  patchApplied = true;
   console.log('  ✅ Pattern found - ready to apply');
 } else if (content.includes(thinkingReplacement)) {
   console.log('  ⚠️  Already applied');
+} else if (content.includes(thinkingBrokenPattern)) {
+  patchBrokenFixed = true;
+  console.log('  ⚠️  Previous patch detected (hideInTranscript not disabled) - will fix');
 } else {
   console.log('  ❌ Pattern not found - may need update for newer version');
 }
@@ -216,17 +248,16 @@ if (content.includes(thinkingSearchPattern)) {
 if (isDryRun) {
   console.log('\n📋 DRY RUN - No changes will be made\n');
   console.log('Summary:');
-  console.log(`- Patch 1 (banner): ${patch1Applied ? 'WOULD APPLY' : 'SKIP'}`);
-  console.log(`- Patch 2 (visibility): ${patch2Applied ? 'WOULD APPLY' : 'SKIP'}`);
+  console.log(`- Thinking visibility: ${patchApplied ? 'WOULD APPLY' : patchBrokenFixed ? 'WOULD FIX BROKEN PATCH' : 'SKIP'}`);
 
-  if (patch1Applied || patch2Applied) {
+  if (patchApplied || patchBrokenFixed) {
     console.log('\nRun without --dry-run to apply patches.');
   }
   process.exit(0);
 }
 
-// Apply patches
-if (!patch1Applied && !patch2Applied) {
+// Apply patch
+if (!patchApplied && !patchBrokenFixed) {
   console.error('\n❌ No patches to apply');
   console.error('Patches may already be applied or version may have changed.');
   console.error('Run with --dry-run to see details.');
@@ -240,18 +271,14 @@ if (!fs.existsSync(backupPath)) {
   console.log(`✅ Backup created: ${backupPath}`);
 }
 
-console.log('\nApplying patches...');
+console.log('\nApplying patch...');
 
-// Apply Patch 1
-if (patch1Applied) {
-  content = content.replace(bannerSearchPattern, bannerReplacement);
-  console.log('✅ Patch 1 applied: ZT2 function now returns null');
-}
-
-// Apply Patch 2
-if (patch2Applied) {
+if (patchApplied) {
   content = content.replace(thinkingSearchPattern, thinkingReplacement);
-  console.log('✅ Patch 2 applied: thinking content forced visible');
+  console.log('✅ Patch applied: guard disabled (if(0)) + isTranscriptMode forced to !0');
+} else if (patchBrokenFixed) {
+  content = content.replace(thinkingBrokenPattern, thinkingReplacement);
+  console.log('✅ Broken patch fixed: guard disabled (if(0))');
 }
 
 // Write file
@@ -260,8 +287,7 @@ fs.writeFileSync(targetPath, content, 'utf8');
 console.log('✅ File written successfully\n');
 
 console.log('Summary:');
-console.log(`- Patch 1 (banner): ${patch1Applied ? 'APPLIED' : 'SKIPPED'}`);
-console.log(`- Patch 2 (visibility): ${patch2Applied ? 'APPLIED' : 'SKIPPED'}`);
-console.log('\n🎉 Patches applied! Please restart Claude Code for changes to take effect.');
+console.log(`- Thinking visibility: ${patchApplied ? 'APPLIED' : 'FIXED BROKEN PATCH'}`);
+console.log('\n🎉 Patch applied! Please restart Claude Code for changes to take effect.');
 console.log('\nTo restore original behavior, run: node patch-thinking.js --restore');
 process.exit(0);
